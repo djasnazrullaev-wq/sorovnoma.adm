@@ -1,0 +1,745 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>ADM Global — Опрос удовлетворённости клиентов</title>
+<script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+<style>
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+  :root {
+    --adm-dark: #0d1b2a;
+    --adm-navy: #1a2e45;
+    --adm-red: #c8102e;
+    --adm-red-hover: #a50d26;
+    --adm-light: #f4f5f7;
+    --adm-white: #ffffff;
+    --adm-border: #dde2e8;
+    --adm-text: #1a1a2e;
+    --adm-muted: #6b7890;
+    --radius: 4px;
+    --radius-lg: 8px;
+  }
+  body { font-family: 'Segoe UI', Arial, sans-serif; background: var(--adm-light); color: var(--adm-text); font-size: 14px; line-height: 1.5; }
+
+  /* ══ LOGIN OVERLAY ══ */
+  #login-overlay {
+    position: fixed; inset: 0; z-index: 1000;
+    background: var(--adm-dark);
+    display: flex; align-items: center; justify-content: center;
+  }
+  .login-box {
+    background: #fff; border-radius: var(--radius-lg);
+    padding: 40px 44px; width: 360px;
+    box-shadow: 0 20px 60px rgba(0,0,0,0.4);
+    border-top: 4px solid var(--adm-red);
+  }
+  .login-logo { font-size: 28px; font-weight: 700; color: var(--adm-dark); letter-spacing: 2px; margin-bottom: 4px; }
+  .login-logo span { color: var(--adm-red); }
+  .login-sub { font-size: 12px; color: var(--adm-muted); margin-bottom: 28px; }
+  .login-label { font-size: 11px; font-weight: 600; color: var(--adm-muted); text-transform: uppercase; letter-spacing: 0.5px; margin-bottom: 6px; display: block; }
+  .login-input {
+    width: 100%; padding: 10px 12px; font-size: 14px;
+    border: 1px solid var(--adm-border); border-radius: var(--radius);
+    color: var(--adm-text); outline: none; margin-bottom: 8px;
+    font-family: inherit;
+  }
+  .login-input:focus { border-color: var(--adm-red); box-shadow: 0 0 0 3px rgba(200,16,46,0.1); }
+  .login-btn {
+    width: 100%; padding: 11px; background: var(--adm-red); color: #fff;
+    border: none; border-radius: var(--radius); font-size: 14px; font-weight: 600;
+    cursor: pointer; margin-top: 8px; letter-spacing: 0.3px;
+    transition: background 0.15s;
+  }
+  .login-btn:hover { background: var(--adm-red-hover); }
+  .login-error { font-size: 12px; color: var(--adm-red); margin-top: 6px; min-height: 16px; }
+  .remember-row { display: flex; align-items: center; gap: 8px; margin: 10px 0 4px; }
+  .remember-row input { width: 15px; height: 15px; cursor: pointer; accent-color: var(--adm-red); }
+  .remember-row label { font-size: 12px; color: var(--adm-muted); cursor: pointer; }
+
+  /* ══ HEADER ══ */
+  .site-header { background: var(--adm-dark); border-bottom: 3px solid var(--adm-red); position: sticky; top: 0; z-index: 100; }
+  .header-inner { max-width: 1100px; margin: 0 auto; display: flex; align-items: center; gap: 20px; padding: 0 24px; height: 64px; }
+  .logo-adm { font-size: 22px; font-weight: 700; color: #fff; letter-spacing: 2px; }
+  .logo-adm span { color: var(--adm-red); }
+  .logo-sep { width: 1px; height: 28px; background: rgba(255,255,255,0.2); }
+  .header-subtitle { font-size: 12px; color: rgba(255,255,255,0.55); line-height: 1.4; }
+  .brand-pills { display: flex; gap: 6px; }
+  .pill { font-size: 10px; font-weight: 700; letter-spacing: 1px; padding: 3px 9px; border-radius: 2px; color: white; }
+  .pill-kia { background: #c8102e; } .pill-haval { background: #8b0000; }
+  .pill-changan { background: #003087; } .pill-chery { background: #c80000; }
+
+  /* operator badge in header */
+  .op-badge {
+    margin-left: auto; display: flex; align-items: center; gap: 8px;
+    background: rgba(255,255,255,0.07); border: 1px solid rgba(255,255,255,0.12);
+    border-radius: var(--radius); padding: 5px 12px;
+  }
+  .op-avatar {
+    width: 28px; height: 28px; border-radius: 50%;
+    background: var(--adm-red); color: #fff;
+    font-size: 11px; font-weight: 700;
+    display: flex; align-items: center; justify-content: center;
+    flex-shrink: 0;
+  }
+  .op-info { line-height: 1.3; }
+  .op-name { font-size: 13px; font-weight: 600; color: #fff; }
+  .op-role { font-size: 10px; color: rgba(255,255,255,0.45); }
+  .op-logout {
+    margin-left: 6px; font-size: 11px; color: rgba(255,255,255,0.35);
+    cursor: pointer; text-decoration: underline; flex-shrink: 0;
+    transition: color 0.15s;
+  }
+  .op-logout:hover { color: var(--adm-red); }
+
+  /* ══ MAIN ══ */
+  .main { max-width: 860px; margin: 0 auto; padding: 28px 16px 48px; }
+  .page-title-bar { display: flex; align-items: center; justify-content: space-between; margin-bottom: 20px; }
+  .page-title { font-size: 20px; font-weight: 600; }
+  .page-title span { display: block; font-size: 13px; font-weight: 400; color: var(--adm-muted); margin-top: 2px; }
+  .stats-row { display: flex; gap: 10px; }
+  .stat-block { background: var(--adm-white); border: 1px solid var(--adm-border); border-left: 3px solid var(--adm-red); border-radius: var(--radius-lg); padding: 8px 16px; text-align: right; }
+  .stat-num { font-size: 22px; font-weight: 700; color: var(--adm-red); line-height: 1; }
+  .stat-lbl { font-size: 10px; color: var(--adm-muted); margin-top: 1px; }
+
+  /* ══ TABS ══ */
+  .tabs { display: flex; gap: 0; margin-bottom: 16px; border-bottom: 2px solid var(--adm-border); }
+  .tab-btn {
+    padding: 9px 20px; font-size: 13px; font-weight: 600;
+    color: var(--adm-muted); background: none; border: none;
+    cursor: pointer; border-bottom: 2px solid transparent;
+    margin-bottom: -2px; transition: all 0.15s; letter-spacing: 0.2px;
+  }
+  .tab-btn.active { color: var(--adm-red); border-bottom-color: var(--adm-red); }
+  .tab-btn:hover:not(.active) { color: var(--adm-text); }
+  .tab-panel { display: none; } .tab-panel.active { display: block; }
+
+  /* ══ CARD ══ */
+  .card { background: var(--adm-white); border: 1px solid var(--adm-border); border-radius: var(--radius-lg); margin-bottom: 16px; overflow: hidden; }
+  .card-header { background: var(--adm-navy); padding: 10px 20px; display: flex; align-items: center; gap: 10px; }
+  .card-header-icon { width: 6px; height: 18px; background: var(--adm-red); border-radius: 1px; }
+  .card-header-title { font-size: 12px; font-weight: 600; color: rgba(255,255,255,0.9); letter-spacing: 0.8px; text-transform: uppercase; }
+  .card-body { padding: 20px; }
+
+  /* ══ META GRID ══ */
+  .meta-grid { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 14px; }
+  .meta-grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; margin-top: 14px; }
+  .field { display: flex; flex-direction: column; gap: 5px; }
+  .field-label { font-size: 11px; font-weight: 600; color: var(--adm-muted); text-transform: uppercase; letter-spacing: 0.5px; }
+  .field-label .req { color: var(--adm-red); }
+  input[type=text], input[type=date], select, textarea {
+    border: 1px solid var(--adm-border); border-radius: var(--radius);
+    padding: 8px 11px; font-size: 13px; color: var(--adm-text);
+    background: #fff; width: 100%; font-family: inherit; outline: none;
+    transition: border-color 0.15s;
+  }
+  input:focus, select:focus, textarea:focus { border-color: var(--adm-red); box-shadow: 0 0 0 3px rgba(200,16,46,0.1); }
+  input[readonly] { background: #f8f9fb; color: var(--adm-muted); cursor: default; }
+
+  /* Brand picker */
+  .brand-pick { display: flex; gap: 6px; }
+  .brand-opt { flex: 1; padding: 7px 4px; text-align: center; border: 1px solid var(--adm-border); border-radius: var(--radius); font-size: 11px; font-weight: 700; letter-spacing: 0.5px; cursor: pointer; color: var(--adm-muted); background: #fff; transition: all 0.15s; user-select: none; }
+  .brand-opt:hover { border-color: var(--adm-red); color: var(--adm-red); }
+  .brand-opt.sel { background: var(--adm-dark); color: #fff; border-color: var(--adm-dark); }
+
+  /* ══ QUESTIONS ══ */
+  .q-table { width: 100%; border-collapse: collapse; }
+  .q-table tr { border-bottom: 1px solid #f0f2f5; }
+  .q-table tr:last-child { border-bottom: none; }
+  .q-table td { padding: 10px 8px; vertical-align: middle; }
+  .q-num-cell { width: 32px; }
+  .q-badge { width: 26px; height: 26px; border-radius: 50%; background: var(--adm-dark); color: #fff; font-size: 11px; font-weight: 600; display: flex; align-items: center; justify-content: center; }
+  .q-text-cell { font-size: 13px; color: var(--adm-text); padding-right: 16px; }
+  .q-ctrl-cell { width: 185px; }
+  .rating-row { display: flex; gap: 3px; }
+  .r-btn { width: 30px; height: 30px; border-radius: var(--radius); border: 1px solid var(--adm-border); background: #fff; font-size: 12px; font-weight: 600; cursor: pointer; color: var(--adm-muted); transition: all 0.12s; display: flex; align-items: center; justify-content: center; }
+  .r-btn:hover { border-color: var(--adm-red); color: var(--adm-red); }
+  .r-btn.a1,.r-btn.a2 { background:#fde8ec; border-color:#c8102e; color:#8a0018; }
+  .r-btn.a3           { background:#fff3cd; border-color:#ba7517; color:#5a3100; }
+  .r-btn.a4,.r-btn.a5 { background:#e6f4ea; border-color:#1a8f4a; color:#0a4021; }
+  .nps-row { display: flex; gap: 3px; }
+  .nps-btn { width: 26px; height: 26px; border-radius: var(--radius); border: 1px solid var(--adm-border); background: #fff; font-size: 11px; font-weight: 600; cursor: pointer; color: var(--adm-muted); transition: all 0.12s; display: flex; align-items: center; justify-content: center; }
+  .nps-btn:hover { border-color: var(--adm-red); }
+  .nps-btn.a { background: var(--adm-dark); border-color: var(--adm-dark); color: #fff; }
+  .nps-labels { display: flex; justify-content: space-between; font-size: 9px; color: var(--adm-muted); margin-top: 2px; padding: 0 1px; }
+  .yn-row { display: flex; gap: 6px; }
+  .yn-btn { padding: 5px 14px; border-radius: var(--radius); border: 1px solid var(--adm-border); background: #fff; font-size: 12px; font-weight: 600; cursor: pointer; color: var(--adm-muted); transition: all 0.12s; }
+  .yn-btn.yes.a { background:#e6f4ea; border-color:#1a8f4a; color:#0a4021; }
+  .yn-btn.no.a  { background:#fde8ec; border-color:#c8102e; color:#8a0018; }
+  .reason-wrap { margin-top: 6px; display: none; background: #fafbfc; border: 1px solid var(--adm-border); border-radius: var(--radius); padding: 10px; }
+  .reason-wrap.show { display: block; }
+  .reason-wrap textarea { border: none; background: transparent; padding: 0; font-size: 13px; resize: none; min-height: 50px; box-shadow: none !important; }
+  textarea.comments { min-height: 80px; resize: vertical; }
+
+  /* ══ ACTIONS ══ */
+  .actions { display: flex; gap: 12px; margin-top: 4px; }
+  .btn-save { flex: 1; padding: 12px; background: var(--adm-red); color: #fff; border: none; border-radius: var(--radius); font-size: 14px; font-weight: 600; cursor: pointer; transition: background 0.15s; letter-spacing: 0.3px; }
+  .btn-save:hover { background: var(--adm-red-hover); }
+  .btn-export { padding: 12px 22px; background: var(--adm-dark); color: #fff; border: none; border-radius: var(--radius); font-size: 13px; font-weight: 600; cursor: pointer; transition: background 0.15s; display: flex; align-items: center; gap: 8px; letter-spacing: 0.3px; }
+  .btn-export:hover { background: var(--adm-navy); }
+  .btn-sec { padding: 12px 16px; background: transparent; color: var(--adm-muted); border: 1px solid var(--adm-border); border-radius: var(--radius); font-size: 12px; cursor: pointer; transition: all 0.15s; }
+  .btn-sec:hover { border-color: var(--adm-red); color: var(--adm-red); }
+
+  /* ══ LOG TABLE ══ */
+  .log-toolbar { display: flex; gap: 10px; align-items: center; margin-bottom: 14px; flex-wrap: wrap; }
+  .log-filter { padding: 7px 11px; font-size: 12px; border: 1px solid var(--adm-border); border-radius: var(--radius); color: var(--adm-text); background: #fff; outline: none; font-family: inherit; }
+  .log-filter:focus { border-color: var(--adm-red); }
+  .log-count { font-size: 12px; color: var(--adm-muted); margin-left: auto; }
+  .log-table-wrap { overflow-x: auto; }
+  table.log-tbl { width: 100%; border-collapse: collapse; font-size: 12px; }
+  .log-tbl th { background: var(--adm-dark); color: rgba(255,255,255,0.8); padding: 8px 10px; text-align: left; font-weight: 600; font-size: 11px; letter-spacing: 0.4px; white-space: nowrap; }
+  .log-tbl td { padding: 7px 10px; border-bottom: 1px solid #f0f2f5; color: var(--adm-text); white-space: nowrap; }
+  .log-tbl tr:hover td { background: #f8f9fb; }
+  .log-tbl tr:last-child td { border-bottom: none; }
+  .ev-tag { display: inline-block; padding: 2px 7px; border-radius: 3px; font-size: 10px; font-weight: 700; letter-spacing: 0.3px; }
+  .ev-login  { background: #e6f4ea; color: #0a4021; }
+  .ev-logout { background: #fde8ec; color: #8a0018; }
+  .ev-save   { background: #e6eefe; color: #1a3a8a; }
+  .ev-export { background: #fff3cd; color: #5a3100; }
+  .ev-clear  { background: #fde8ec; color: #8a0018; }
+  .log-empty { text-align: center; padding: 40px; color: var(--adm-muted); font-size: 13px; }
+
+  /* ══ TOAST ══ */
+  .toast { position: fixed; bottom: 30px; left: 50%; transform: translateX(-50%); background: var(--adm-dark); color: #fff; padding: 11px 22px; border-radius: var(--radius-lg); font-size: 13px; font-weight: 500; border-left: 3px solid var(--adm-red); opacity: 0; pointer-events: none; transition: opacity 0.25s; z-index: 999; white-space: nowrap; }
+  .toast.show { opacity: 1; }
+
+  /* ══ FOOTER ══ */
+  .site-footer { background: var(--adm-dark); color: rgba(255,255,255,0.4); text-align: center; padding: 18px; font-size: 11px; margin-top: 40px; border-top: 1px solid rgba(255,255,255,0.07); }
+  .site-footer span { color: var(--adm-red); }
+
+  @media (max-width: 640px) {
+    .meta-grid { grid-template-columns: 1fr 1fr; }
+    .meta-grid-2 { grid-template-columns: 1fr; }
+    .brand-pills { display: none; }
+    .q-ctrl-cell { width: 150px; }
+    .actions { flex-direction: column; }
+    .stats-row { flex-direction: column; }
+  }
+  @media (max-width: 420px) {
+    .meta-grid { grid-template-columns: 1fr; }
+    .nps-btn { width: 23px; height: 23px; font-size: 10px; }
+  }
+</style>
+</head>
+<body>
+
+<!-- ══ LOGIN OVERLAY ══ -->
+<div id="login-overlay">
+  <div class="login-box">
+    <div class="login-logo">ADM<span>.</span></div>
+    <div class="login-sub">Система обратной связи послепродажного обслуживания</div>
+    <label class="login-label" for="li-name">Ваше ФИО</label>
+    <input class="login-input" id="li-name" type="text" placeholder="Иванова Анна Сергеевна" autocomplete="name">
+    <div class="remember-row">
+      <input type="checkbox" id="li-remember" checked>
+      <label for="li-remember">Запомнить меня на этом устройстве</label>
+    </div>
+    <button class="login-btn" onclick="doLogin()">Войти в систему</button>
+    <div class="login-error" id="login-err"></div>
+  </div>
+</div>
+
+<!-- ══ HEADER ══ -->
+<header class="site-header">
+  <div class="header-inner">
+    <div style="display:flex;align-items:center;gap:12px;">
+      <div class="logo-adm">ADM<span>.</span></div>
+      <div class="logo-sep"></div>
+      <div class="header-subtitle">Система обратной связи<br>послепродажного обслуживания</div>
+    </div>
+    <div class="brand-pills" style="margin-left:16px;">
+      <span class="pill pill-kia">KIA</span>
+      <span class="pill pill-haval">HAVAL</span>
+      <span class="pill pill-changan">CHANGAN</span>
+      <span class="pill pill-chery">CHERY</span>
+    </div>
+    <div class="op-badge">
+      <div class="op-avatar" id="hdr-avatar">??</div>
+      <div class="op-info">
+        <div class="op-name" id="hdr-name">—</div>
+        <div class="op-role">Оператор</div>
+      </div>
+      <span class="op-logout" onclick="doLogout()">Выйти</span>
+    </div>
+  </div>
+</header>
+
+<!-- ══ MAIN ══ -->
+<main class="main">
+
+  <div class="page-title-bar">
+    <div class="page-title">
+      Анкета опроса клиента
+      <span>Заполните все поля после телефонного звонка</span>
+    </div>
+    <div class="stats-row">
+      <div class="stat-block">
+        <div class="stat-num" id="total-count">0</div>
+        <div class="stat-lbl">анкет всего</div>
+      </div>
+      <div class="stat-block">
+        <div class="stat-num" id="my-count">0</div>
+        <div class="stat-lbl">моих анкет</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- TABS -->
+  <div class="tabs">
+    <button class="tab-btn active" onclick="switchTab('survey',this)">📋 Анкета</button>
+    <button class="tab-btn" onclick="switchTab('log',this)">📒 Журнал действий</button>
+  </div>
+
+  <!-- ── TAB: SURVEY ── -->
+  <div id="tab-survey" class="tab-panel active">
+
+    <div class="card">
+      <div class="card-header"><div class="card-header-icon"></div><div class="card-header-title">Информация о клиенте</div></div>
+      <div class="card-body">
+        <div class="meta-grid">
+          <div class="field">
+            <label class="field-label">ID клиента <span class="req">*</span></label>
+            <input type="text" id="client-id" placeholder="например: 12345">
+          </div>
+          <div class="field">
+            <label class="field-label">Дата звонка</label>
+            <input type="date" id="call-date">
+          </div>
+          <div class="field">
+            <label class="field-label">Марка автомобиля</label>
+            <div class="brand-pick" id="brand-pick">
+              <div class="brand-opt" data-v="KIA"     onclick="selBrand(this)">KIA</div>
+              <div class="brand-opt" data-v="HAVAL"   onclick="selBrand(this)">HAVAL</div>
+              <div class="brand-opt" data-v="CHANGAN" onclick="selBrand(this)">CH'GAN</div>
+              <div class="brand-opt" data-v="CHERY"   onclick="selBrand(this)">CHERY</div>
+            </div>
+          </div>
+        </div>
+        <div class="meta-grid-2">
+          <div class="field">
+            <label class="field-label">Оператор</label>
+            <input type="text" id="operator" readonly placeholder="Определяется автоматически">
+          </div>
+          <div class="field">
+            <label class="field-label">Телефон клиента</label>
+            <input type="text" id="phone" placeholder="+998 XX XXX XX XX">
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="card-header"><div class="card-header-icon"></div><div class="card-header-title">Оценка качества обслуживания</div></div>
+      <div class="card-body" style="padding:8px 20px 14px;">
+        <table class="q-table" id="q-table"><tbody></tbody></table>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="card-header"><div class="card-header-icon"></div><div class="card-header-title">Комментарии и предложения</div></div>
+      <div class="card-body">
+        <textarea class="comments" id="comments" placeholder="Дополнительные пожелания клиента..."></textarea>
+      </div>
+    </div>
+
+    <div class="actions">
+      <button class="btn-save" onclick="saveForm()">✓ Сохранить анкету</button>
+      <button class="btn-export" onclick="exportXLSX()">
+        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+        Экспорт XLSX
+      </button>
+      <button class="btn-sec" onclick="clearAll()">Очистить все данные</button>
+    </div>
+  </div>
+
+  <!-- ── TAB: LOG ── -->
+  <div id="tab-log" class="tab-panel">
+    <div class="card">
+      <div class="card-header"><div class="card-header-icon"></div><div class="card-header-title">Журнал действий операторов</div></div>
+      <div class="card-body">
+        <div class="log-toolbar">
+          <select class="log-filter" id="log-filter-op" onchange="renderLog()">
+            <option value="">Все операторы</option>
+          </select>
+          <select class="log-filter" id="log-filter-ev" onchange="renderLog()">
+            <option value="">Все события</option>
+            <option value="login">Вход</option>
+            <option value="logout">Выход</option>
+            <option value="save">Сохранение анкеты</option>
+            <option value="export">Экспорт</option>
+            <option value="clear">Очистка данных</option>
+          </select>
+          <input type="date" class="log-filter" id="log-filter-date" onchange="renderLog()" style="width:150px;">
+          <span class="log-count" id="log-count">0 записей</span>
+          <button class="btn-sec" style="padding:6px 12px;font-size:11px;" onclick="exportLogXLSX()">Экспорт лога</button>
+        </div>
+        <div class="log-table-wrap">
+          <table class="log-tbl">
+            <thead>
+              <tr>
+                <th>#</th>
+                <th>Дата и время</th>
+                <th>Оператор</th>
+                <th>Событие</th>
+                <th>Детали</th>
+              </tr>
+            </thead>
+            <tbody id="log-tbody"></tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+  </div>
+
+</main>
+
+<footer class="site-footer">
+  © 2025 <span>ADM Global</span> ("ROODELL" МЧЖ) — Система обратной связи послепродажного обслуживания
+</footer>
+
+<div class="toast" id="toast"></div>
+
+<script>
+// ══════════════════════════════════════════════════════
+// STORAGE HELPERS
+// ══════════════════════════════════════════════════════
+function getSaved()   { try { return JSON.parse(localStorage.getItem('adm_survey') || '[]'); } catch { return []; } }
+function getLogs()    { try { return JSON.parse(localStorage.getItem('adm_log')    || '[]'); } catch { return []; } }
+function saveLogs(l)  { localStorage.setItem('adm_log', JSON.stringify(l)); }
+function getSession() { return localStorage.getItem('adm_session') || sessionStorage.getItem('adm_session') || ''; }
+
+// ══════════════════════════════════════════════════════
+// LOGGING
+// ══════════════════════════════════════════════════════
+const EV_LABELS = { login:'Вход', logout:'Выход', save:'Сохранение анкеты', export:'Экспорт XLSX', clear:'Очистка данных' };
+
+function addLog(event, details) {
+  const logs = getLogs();
+  logs.push({
+    ts:       new Date().toLocaleString('ru-RU'),
+    ts_iso:   new Date().toISOString(),
+    operator: getSession(),
+    event,
+    details:  details || ''
+  });
+  saveLogs(logs);
+}
+
+// ══════════════════════════════════════════════════════
+// AUTH
+// ══════════════════════════════════════════════════════
+let currentOperator = '';
+
+function doLogin() {
+  const name = document.getElementById('li-name').value.trim();
+  const err  = document.getElementById('login-err');
+  if (!name || name.length < 2) { err.textContent = 'Введите ФИО (минимум 2 символа)'; return; }
+  err.textContent = '';
+  const remember = document.getElementById('li-remember').checked;
+  if (remember) localStorage.setItem('adm_session', name);
+  else          sessionStorage.setItem('adm_session', name);
+  currentOperator = name;
+  addLog('login', 'Вход в систему');
+  activateSession(name);
+}
+
+function activateSession(name) {
+  currentOperator = name;
+  document.getElementById('login-overlay').style.display = 'none';
+  document.getElementById('hdr-name').textContent = name;
+  const initials = name.split(' ').map(w => w[0]).join('').slice(0,2).toUpperCase();
+  document.getElementById('hdr-avatar').textContent = initials;
+  document.getElementById('operator').value = name;
+  updateCounters();
+}
+
+function doLogout() {
+  if (!confirm('Завершить сеанс и выйти?')) return;
+  addLog('logout', 'Выход из системы');
+  localStorage.removeItem('adm_session');
+  sessionStorage.removeItem('adm_session');
+  currentOperator = '';
+  document.getElementById('hdr-name').textContent = '—';
+  document.getElementById('hdr-avatar').textContent = '??';
+  document.getElementById('login-overlay').style.display = 'flex';
+  document.getElementById('li-name').value = '';
+}
+
+// Auto-login if session saved
+window.addEventListener('DOMContentLoaded', () => {
+  const saved = getSession();
+  if (saved) {
+    document.getElementById('li-name').value = saved;
+    activateSession(saved);
+  }
+});
+
+// ══════════════════════════════════════════════════════
+// QUESTIONS
+// ══════════════════════════════════════════════════════
+const QUESTIONS = [
+  { id:'q1',  type:'rating', label:'Общая удовлетворённость сервисом' },
+  { id:'q2',  type:'nps',    label:'Готовность рекомендовать сервис (0–10)' },
+  { id:'q3',  type:'rating', label:'Удобство записи и графика работы' },
+  { id:'q4',  type:'rating', label:'Скорость начала обслуживания' },
+  { id:'q5',  type:'rating', label:'Работа сервисного консультанта (понимание проблемы, вежливость, оперативность)' },
+  { id:'q6',  type:'rating', label:'Информирование клиента (сроки, стоимость и перечень услуг)' },
+  { id:'q7',  type:'rating', label:'Качество диагностики и ремонта' },
+  { id:'q8',  type:'yesno',  label:'Выполнение работ с первого раза' },
+  { id:'q9',  type:'rating', label:'Справедливость стоимости услуг' },
+  { id:'q10', type:'rating', label:'Время выдачи автомобиля и помощь персонала' },
+  { id:'q11', type:'rating', label:'Состояние автомобиля при возврате' },
+  { id:'q12', type:'rating', label:'Комфорт зоны ожидания' },
+];
+
+const answers = {};
+let brand = '';
+
+function buildTable() {
+  const tbody = document.querySelector('#q-table tbody');
+  QUESTIONS.forEach((q, i) => {
+    const tr = document.createElement('tr');
+    let ctrl = '';
+    if (q.type === 'rating') {
+      ctrl = `<div class="rating-row" id="rr-${q.id}">` +
+        [1,2,3,4,5].map(v=>`<button class="r-btn" onclick="setRating('${q.id}',${v},this)">${v}</button>`).join('') +
+        `</div>`;
+    } else if (q.type === 'nps') {
+      ctrl = `<div><div class="nps-row" id="rr-${q.id}">` +
+        [...Array(11).keys()].map(v=>`<button class="nps-btn" onclick="setNPS(${v},this)">${v}</button>`).join('') +
+        `</div><div class="nps-labels"><span>не рекомендую</span><span>рекомендую</span></div></div>`;
+    } else if (q.type === 'yesno') {
+      ctrl = `<div class="yn-row">
+        <button class="yn-btn yes" onclick="setYN('yes',this)">Да</button>
+        <button class="yn-btn no"  onclick="setYN('no',this)">Нет</button>
+      </div>
+      <div class="reason-wrap" id="reason-box">
+        <label class="field-label" style="margin-bottom:4px;display:block;">Укажите причину:</label>
+        <textarea id="reason-text" placeholder="Опишите проблему..."></textarea>
+      </div>`;
+    }
+    tr.innerHTML = `<td class="q-num-cell"><div class="q-badge">${i+1}</div></td><td class="q-text-cell">${q.label}</td><td class="q-ctrl-cell">${ctrl}</td>`;
+    tbody.appendChild(tr);
+  });
+}
+
+function setRating(qid, val, btn) {
+  answers[qid] = val;
+  btn.closest('.rating-row').querySelectorAll('.r-btn').forEach((b,i) => {
+    b.className = 'r-btn' + (i+1===val ? ' a'+val : '');
+  });
+}
+function setNPS(val, btn) {
+  answers['q2'] = val;
+  btn.closest('.nps-row').querySelectorAll('.nps-btn').forEach(b => b.classList.remove('a'));
+  btn.classList.add('a');
+}
+function setYN(val, btn) {
+  answers['q8'] = val;
+  btn.closest('.yn-row').querySelectorAll('.yn-btn').forEach(b => b.classList.remove('a'));
+  btn.classList.add('a');
+  document.getElementById('reason-box').className = 'reason-wrap' + (val==='no' ? ' show' : '');
+}
+function selBrand(el) {
+  document.querySelectorAll('.brand-opt').forEach(b => b.classList.remove('sel'));
+  el.classList.add('sel'); brand = el.dataset.v;
+}
+
+// ══════════════════════════════════════════════════════
+// FORM DATA
+// ══════════════════════════════════════════════════════
+function getData() {
+  return {
+    'Дата/время':             new Date().toLocaleString('ru-RU'),
+    'ID клиента':             document.getElementById('client-id').value.trim(),
+    'Дата звонка':            document.getElementById('call-date').value,
+    'Марка':                  brand,
+    'Оператор':               currentOperator,
+    'Телефон':                document.getElementById('phone').value.trim(),
+    '1. Общая удовл.':        answers.q1  ?? '',
+    '2. NPS (0-10)':          answers.q2  ?? '',
+    '3. Удобство записи':     answers.q3  ?? '',
+    '4. Скорость обслуж.':    answers.q4  ?? '',
+    '5. Работа консультанта': answers.q5  ?? '',
+    '6. Информирование':      answers.q6  ?? '',
+    '7. Качество ремонта':    answers.q7  ?? '',
+    '8. С первого раза':      answers.q8  ?? '',
+    '8. Причина':             (document.getElementById('reason-text')||{value:''}).value.trim(),
+    '9. Стоимость услуг':     answers.q9  ?? '',
+    '10. Время выдачи':       answers.q10 ?? '',
+    '11. Сост. авто':         answers.q11 ?? '',
+    '12. Зона ожидания':      answers.q12 ?? '',
+    'Комментарии':            document.getElementById('comments').value.trim(),
+  };
+}
+
+// ══════════════════════════════════════════════════════
+// SAVE
+// ══════════════════════════════════════════════════════
+function saveForm() {
+  const d = getData();
+  if (!d['ID клиента']) { toast('⚠ Укажите ID клиента'); return; }
+  const saved = getSaved(); saved.push(d);
+  localStorage.setItem('adm_survey', JSON.stringify(saved));
+  addLog('save', 'ID клиента: ' + d['ID клиента'] + ' | Марка: ' + (d['Марка']||'—'));
+  updateCounters();
+  toast('✓ Анкета сохранена');
+  resetForm();
+}
+
+// ══════════════════════════════════════════════════════
+// EXPORT XLSX
+// ══════════════════════════════════════════════════════
+function exportXLSX() {
+  const saved = getSaved();
+  if (!saved.length) { toast('Нет данных для экспорта'); return; }
+  const wb = XLSX.utils.book_new();
+
+  // Sheet 1: surveys
+  const ws = XLSX.utils.json_to_sheet(saved);
+  ws['!cols'] = [18,12,13,10,18,16,12,12,14,14,18,14,14,14,24,14,14,12,14,36].map(w=>({wch:w}));
+  XLSX.utils.book_append_sheet(wb, ws, 'Анкеты');
+
+  // Sheet 2: summary
+  const nums = ['1. Общая удовл.','3. Удобство записи','4. Скорость обслуж.','5. Работа консультанта','6. Информирование','7. Качество ремонта','9. Стоимость услуг','10. Время выдачи','11. Сост. авто','12. Зона ожидания'];
+  const summary = nums.map(col => {
+    const vals = saved.map(r=>Number(r[col])).filter(v=>!isNaN(v)&&v>0);
+    return { 'Показатель': col, 'Кол-во ответов': vals.length, 'Средняя оценка (1-5)': vals.length ? +(vals.reduce((a,b)=>a+b,0)/vals.length).toFixed(2) : '-' };
+  });
+  const npsVals = saved.map(r=>Number(r['2. NPS (0-10)'])).filter(v=>!isNaN(v));
+  const npsScore = npsVals.length ? Math.round((npsVals.filter(v=>v>=9).length - npsVals.filter(v=>v<=6).length) / npsVals.length * 100) : '-';
+  summary.push({ 'Показатель': '2. NPS (0-10)', 'Кол-во ответов': npsVals.length, 'Средняя оценка (1-5)': npsScore + (typeof npsScore==='number'?' (NPS score)':'') });
+
+  // Sheet 3: by operator
+  const ops = {};
+  saved.forEach(r => { const op = r['Оператор']||'—'; if (!ops[op]) ops[op]=[]; ops[op].push(r); });
+  const byOp = Object.entries(ops).map(([op, rows]) => ({ 'Оператор': op, 'Кол-во анкет': rows.length }));
+  const ws3 = XLSX.utils.json_to_sheet(byOp);
+  ws3['!cols'] = [{wch:28},{wch:14}];
+  XLSX.utils.book_append_sheet(wb, ws3, 'По операторам');
+
+  const ws2 = XLSX.utils.json_to_sheet(summary);
+  ws2['!cols'] = [{wch:30},{wch:18},{wch:22}];
+  XLSX.utils.book_append_sheet(wb, ws2, 'Сводка');
+
+  const fn = 'ADM_Feedback_' + new Date().toISOString().slice(0,10) + '.xlsx';
+  XLSX.writeFile(wb, fn);
+  addLog('export', 'Экспортировано анкет: ' + saved.length);
+  toast('✓ Файл скачан: ' + saved.length + ' анкет');
+}
+
+function exportLogXLSX() {
+  const logs = getLogs();
+  if (!logs.length) { toast('Журнал пуст'); return; }
+  const wb = XLSX.utils.book_new();
+  const data = logs.map((l,i) => ({ '№': i+1, 'Дата и время': l.ts, 'Оператор': l.operator, 'Событие': EV_LABELS[l.event]||l.event, 'Детали': l.details }));
+  const ws = XLSX.utils.json_to_sheet(data);
+  ws['!cols'] = [{wch:5},{wch:20},{wch:28},{wch:20},{wch:40}];
+  XLSX.utils.book_append_sheet(wb, ws, 'Журнал');
+  XLSX.writeFile(wb, 'ADM_Log_' + new Date().toISOString().slice(0,10) + '.xlsx');
+  toast('✓ Журнал экспортирован');
+}
+
+// ══════════════════════════════════════════════════════
+// LOG RENDER
+// ══════════════════════════════════════════════════════
+function renderLog() {
+  const logs = getLogs();
+  const filterOp   = document.getElementById('log-filter-op').value;
+  const filterEv   = document.getElementById('log-filter-ev').value;
+  const filterDate = document.getElementById('log-filter-date').value;
+
+  // Populate operator dropdown
+  const opSel = document.getElementById('log-filter-op');
+  const currentVal = opSel.value;
+  const ops = [...new Set(logs.map(l=>l.operator).filter(Boolean))].sort();
+  opSel.innerHTML = '<option value="">Все операторы</option>' + ops.map(o=>`<option value="${o}"${o===currentVal?' selected':''}>${o}</option>`).join('');
+
+  let filtered = logs.filter(l => {
+    if (filterOp   && l.operator !== filterOp)   return false;
+    if (filterEv   && l.event    !== filterEv)    return false;
+    if (filterDate && !l.ts_iso.startsWith(filterDate)) return false;
+    return true;
+  });
+
+  const tbody = document.getElementById('log-tbody');
+  document.getElementById('log-count').textContent = filtered.length + ' записей';
+
+  if (!filtered.length) {
+    tbody.innerHTML = `<tr><td colspan="5" class="log-empty">Записей не найдено</td></tr>`;
+    return;
+  }
+
+  // Show newest first
+  const rows = [...filtered].reverse();
+  tbody.innerHTML = rows.map((l, i) => `
+    <tr>
+      <td style="color:var(--adm-muted);">${rows.length - i}</td>
+      <td>${l.ts}</td>
+      <td><b>${l.operator || '—'}</b></td>
+      <td><span class="ev-tag ev-${l.event}">${EV_LABELS[l.event]||l.event}</span></td>
+      <td style="color:var(--adm-muted);max-width:260px;overflow:hidden;text-overflow:ellipsis;">${l.details}</td>
+    </tr>`).join('');
+}
+
+// ══════════════════════════════════════════════════════
+// TABS
+// ══════════════════════════════════════════════════════
+function switchTab(name, btn) {
+  document.querySelectorAll('.tab-panel').forEach(p => p.classList.remove('active'));
+  document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
+  document.getElementById('tab-' + name).classList.add('active');
+  btn.classList.add('active');
+  if (name === 'log') renderLog();
+}
+
+// ══════════════════════════════════════════════════════
+// HELPERS
+// ══════════════════════════════════════════════════════
+function updateCounters() {
+  const saved = getSaved();
+  document.getElementById('total-count').textContent = saved.length;
+  document.getElementById('my-count').textContent = saved.filter(r => r['Оператор'] === currentOperator).length;
+}
+
+function resetForm() {
+  document.getElementById('client-id').value = '';
+  document.getElementById('phone').value = '';
+  document.getElementById('comments').value = '';
+  const rt = document.getElementById('reason-text');
+  if (rt) rt.value = '';
+  const rb = document.getElementById('reason-box');
+  if (rb) rb.className = 'reason-wrap';
+  document.querySelectorAll('.brand-opt').forEach(b => b.classList.remove('sel'));
+  document.querySelectorAll('.r-btn').forEach(b => b.className = 'r-btn');
+  document.querySelectorAll('.nps-btn').forEach(b => b.classList.remove('a'));
+  document.querySelectorAll('.yn-btn').forEach(b => b.classList.remove('a'));
+  brand = '';
+  for (let k in answers) delete answers[k];
+  document.getElementById('call-date').value = new Date().toISOString().slice(0,10);
+}
+
+function clearAll() {
+  if (!confirm('Удалить все сохранённые анкеты?\nЖурнал действий сохранится.')) return;
+  localStorage.removeItem('adm_survey');
+  addLog('clear', 'Все анкеты удалены');
+  updateCounters();
+  toast('Все анкеты удалены');
+}
+
+function toast(msg) {
+  const el = document.getElementById('toast');
+  el.textContent = msg; el.classList.add('show');
+  clearTimeout(el._t);
+  el._t = setTimeout(() => el.classList.remove('show'), 2800);
+}
+
+// ══════════════════════════════════════════════════════
+// INIT
+// ══════════════════════════════════════════════════════
+buildTable();
+document.getElementById('call-date').value = new Date().toISOString().slice(0,10);
+updateCounters();
+</script>
+</body>
+</html>
